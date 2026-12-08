@@ -6,7 +6,7 @@ Most early stage companies I meet do not have a product problem. They have a foc
 
 This is the method I use to fix that. It ends with one segment, one buyer, one entry offer and a list of accounts to go after on Monday.
 
-**Try the scorer:** open [`docs/index.html`](docs/index.html) in your browser, or the hosted page once GitHub Pages is on for this repo. Your answers stay in your browser.
+**Try the scorer:** [abbastahzib-web.github.io/icp-gtm-diagnostic](https://abbastahzib-web.github.io/icp-gtm-diagnostic/). Your answers stay in your browser.
 
 ## Who this is for
 
