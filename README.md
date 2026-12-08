@@ -1,4 +1,4 @@
-# ICP and GTM Diagnostic
+<img src="assets/header.svg" alt="ICP and GTM Diagnostic" width="100%">
 
 A method and a free scorer for Seed and Series A founders whose ICP is too wide.
 
