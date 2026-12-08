@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICP and GTM Diagnostic</title>
+<style>
+  :root {
+    --navy: #1F4E79;
+    --navy-soft: #e8eef5;
+    --ink: #1c2430;
+    --muted: #5b6675;
+    --line: #d9dee5;
+    --bg: #f7f8fa;
+    --good: #2e7d4f;
+    --mid: #b7791f;
+    --bad: #b23b3b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  header {
+    background: var(--navy);
+    color: #fff;
+    padding: 28px 24px 20px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: 0.2px; }
+  header p { margin: 0; opacity: 0.85; max-width: 760px; }
+  nav { display: flex; gap: 4px; margin-top: 18px; flex-wrap: wrap; }
+  nav button {
+    background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.35);
+    padding: 7px 14px; border-radius: 6px; cursor: pointer; font: inherit;
+  }
+  nav button.active { background: #fff; color: var(--navy); border-color: #fff; font-weight: 600; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  section { display: none; }
+  section.active { display: block; }
+  .card {
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 20px; margin-bottom: 18px;
+  }
+  h2 { margin: 0 0 6px; font-size: 19px; color: var(--navy); }
+  .hint { color: var(--muted); margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); font-weight: 600; }
+  .q td:first-child { width: 32px; color: var(--muted); }
+  .opts { display: flex; gap: 4px; white-space: nowrap; }
+  .opts label {
+    border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; user-select: none;
+  }
+  .opts input { display: none; }
+  .opts input:checked + span { font-weight: 600; }
+  .opts label:has(input:checked) { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .result {
+    display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
+  }
+  .big { font-size: 40px; font-weight: 700; color: var(--navy); min-width: 110px; }
+  .verdict { font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  input[type=text], select {
+    font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; width: 100%; background: #fff;
+  }
+  select.s { width: 58px; padding: 6px 4px; }
+  td.seg { min-width: 260px; }
+  td.kill { min-width: 150px; }
+  td.score { font-weight: 700; font-size: 17px; text-align: right; min-width: 60px; }
+  td.rank { color: var(--muted); width: 40px; }
+  tr.killed td { opacity: 0.5; }
+  tr.winner td.score { color: var(--good); }
+  .row-actions button, .btn {
+    font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px;
+    padding: 7px 12px; cursor: pointer;
+  }
+  .btn.primary { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .row-actions button { padding: 3px 8px; color: var(--muted); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .weights { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+  .weights label { font-size: 13px; color: var(--muted); }
+  .weights input { width: 70px; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .warn { color: var(--bad); font-size: 13px; margin-top: 8px; }
+  .bars { margin-top: 6px; }
+  .bar { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  .bar .name { width: 38%; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .track { flex: 1; background: var(--navy-soft); height: 14px; border-radius: 7px; overflow: hidden; }
+  .bar .fill { background: var(--navy); height: 100%; }
+  .bar .val { width: 40px; text-align: right; font-weight: 600; }
+  .readout { margin-top: 14px; padding: 12px 14px; background: var(--navy-soft); border-radius: 8px; }
+  details summary { cursor: pointer; color: var(--navy); font-weight: 600; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 10px 24px 40px; }
+  footer a { color: var(--navy); }
+  @media print {
+    header nav, .toolbar, .row-actions, details { display: none !important; }
+    section { display: block !important; page-break-after: always; }
+    body { background: #fff; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>ICP and GTM Diagnostic</h1>
+  <p>For Seed and Series A founders whose ICP is too wide. Check the symptoms, score your segments, and pick one to win first. Your answers stay in this browser.</p>
+  <nav>
+    <button data-tab="symptoms" class="active">1. Symptom check</button>
+    <button data-tab="scoring">2. Segment scoring</button>
+    <button data-tab="next">3. Next steps</button>
+  </nav>
+</header>
+
+<main>
+  <section id="symptoms" class="active">
+    <div class="card">
+      <h2>Is a wide ICP really the problem?</h2>
+      <p class="hint">Answer with the founder and whoever is closest to the pipeline. No = 0, Partly = 1, Yes = 3.</p>
+      <div class="scroll"><table id="qtable"></table></div>
+    </div>
+    <div class="card">
+      <div class="result">
+        <div class="big" id="symScore">0</div>
+        <div>
+          <div class="verdict" id="symVerdict"></div>
+          <div class="hint" id="symText" style="margin:4px 0 0"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="scoring">
+    <div class="card">
+      <h2>Score your segments</h2>
+      <p class="hint">Write each segment as: company type, size, region, and the trigger that makes them ready to buy. Mark any kill criteria first. Then score 1 (weak) to 5 (strong) on evidence, not hope.</p>
+      <div class="scroll"><table id="segTable"></table></div>
+      <div class="toolbar">
+        <button class="btn" id="addRow">Add segment</button>
+        <button class="btn" id="exportCsv">Export CSV</button>
+        <button class="btn" id="printBtn">Print or save PDF</button>
+        <button class="btn" id="resetBtn">Clear all</button>
+      </div>
+      <details style="margin-top:16px">
+        <summary>Adjust weights</summary>
+        <div class="weights" id="weights"></div>
+        <div class="warn" id="weightWarn"></div>
+      </details>
+    </div>
+    <div class="card">
+      <h2>Ranking</h2>
+      <div class="bars" id="bars"></div>
+      <div class="readout" id="readout"></div>
+    </div>
+  </section>
+
+  <section id="next">
+    <div class="card">
+      <h2>After you have a winner</h2>
+      <p><strong>Build the wedge.</strong> The narrowest offer one decision maker can approve alone, solving one problem, with proof inside 90 days and an obvious next purchase. Price it under that buyer's approval threshold.</p>
+      <p><strong>Pick the beachhead.</strong> 10 to 20 accounts where you have a warm route in and whose name the rest of the segment respects. Win one properly before opening the next front.</p>
+      <p><strong>Gate the pipeline.</strong> Before MEDDPICC, every opportunity answers three questions: in segment, right buyer, pain matches the wedge. Any no goes on a separate list that does not count toward forecast.</p>
+      <p><strong>Write it down.</strong> One page: segment, buyer, wedge, price, beachhead accounts, what you stop doing, and how you will know it worked in 90 days.</p>
+      <p class="hint">The detailed playbooks, wedge canvas and workshop format are available in client engagements. Get in touch on LinkedIn.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Built by Abbas Tahzib, NoMi. Commercial advisor and interim CRO for emerging tech companies.
+  <a href="https://www.linkedin.com/in/abbastahzib" target="_blank" rel="noopener">LinkedIn</a>
+</footer>
+
+<script>
+(function () {
+  var QUESTIONS = [
+    "Our last 10 closed deals came from 3 or more different industries.",
+    "We cannot name the job title of the person who signs, without saying “it depends”.",
+    "Our sales cycle is getting longer, not shorter, as we add customers.",
+    "Every proposal needs custom work, a custom demo or a custom pilot.",
+    "Our website and deck describe what the product can do, not one problem it solves for one buyer.",
+    "Marketing cannot tell you which list of accounts to target next quarter.",
+    "We say yes to pilots that we already suspect will not convert.",
+    "Win rates vary a lot between segments and nobody has looked at why.",
+    "Customers describe what we do in different words from each other.",
+    "The board or investors have asked “who exactly is your customer?” more than once."
+  ];
+  var DIMS = [
+    { key: "pain", label: "Pain", full: "Pain intensity", w: 25 },
+    { key: "yes", label: "Fast yes", full: "Fast yes (single decision maker)", w: 20 },
+    { key: "proof", label: "Proof", full: "Proof in this segment", w: 15 },
+    { key: "ttv", label: "Time to value", full: "Time to value", w: 15 },
+    { key: "reach", label: "Reach", full: "Reachability", w: 10 },
+    { key: "expand", label: "Expand", full: "Expansion path", w: 10 },
+    { key: "comp", label: "Room", full: "Competitive room", w: 5 }
+  ];
+  var KILLS = [
+    "",
+    "No named buyer",
+    "Custom build per deal",
+    "No paid first step",
+    "Regulatory or procurement block"
+  ];
+  var STORE = "icp-gtm-diagnostic-v1";
+
+  function blankSeg() {
+    var s = { name: "", kill: "" };
+    DIMS.forEach(function (d) { s[d.key] = 0; });
+    return s;
+  }
+  function defaults() {
+    return {
+      answers: QUESTIONS.map(function () { return null; }),
+      weights: DIMS.reduce(function (o, d) { o[d.key] = d.w; return o; }, {}),
+      segs: [blankSeg(), blankSeg(), blankSeg()]
+    };
+  }
+  var state;
+  try { state = JSON.parse(localStorage.getItem(STORE)) || defaults(); } catch (e) { state = defaults(); }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
+
+  // Tabs
+  document.querySelectorAll("nav button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("nav button").forEach(function (x) { x.classList.remove("active"); });
+      document.querySelectorAll("section").forEach(function (x) { x.classList.remove("active"); });
+      b.classList.add("active");
+      document.getElementById(b.dataset.tab).classList.add("active");
+    });
+  });
+
+  // Symptom check
+  function renderQuestions() {
+    var t = document.getElementById("qtable");
+    t.innerHTML = "";
+    QUESTIONS.forEach(function (q, i) {
+      var tr = document.createElement("tr");
+      tr.className = "q";
+      var opts = [[0, "No"], [1, "Partly"], [3, "Yes"]].map(function (o) {
+        var checked = state.answers[i] === o[0] ? " checked" : "";
+        return '<label><input type="radio" name="q' + i + '" value="' + o[0] + '"' + checked + '><span>' + o[1] + "</span></label>";
+      }).join("");
+      tr.innerHTML = "<td>" + (i + 1) + "</td><td>" + q + '</td><td><div class="opts">' + opts + "</div></td>";
+      t.appendChild(tr);
+    });
+    t.querySelectorAll("input").forEach(function (inp) {
+      inp.addEventListener("change", function () {
+        state.answers[parseInt(inp.name.slice(1), 10)] = parseInt(inp.value, 10);
+        save(); renderSymptoms();
+      });
+    });
+  }
+  function renderSymptoms() {
+    var answered = state.answers.filter(function (a) { return a !== null; }).length;
+    var total = state.answers.reduce(function (s, a) { return s + (a || 0); }, 0);
+    document.getElementById("symScore").textContent = total + " / 30";
+    var v, txt;
+    if (answered < QUESTIONS.length) {
+      v = answered + " of " + QUESTIONS.length + " answered";
+      txt = "Answer all ten for a reading.";
+    } else if (total < 10) {
+      v = "ICP is probably not your main problem";
+      txt = "You likely know who you sell to. Look at pricing, product readiness or the sales team first.";
+    } else if (total < 20) {
+      v = "Drifting";
+      txt = "You have a core segment but it is being diluted. Score your segments to confirm the core, and write down what you will stop doing.";
+    } else {
+      v = "Too wide";
+      txt = "You are running several companies' worth of GTM with one company's resources. Score your segments and commit to one.";
+    }
+    document.getElementById("symVerdict").textContent = v;
+    document.getElementById("symText").textContent = txt;
+  }
+
+  // Segment scoring
+  function weightSum() {
+    return DIMS.reduce(function (s, d) { return s + (Number(state.weights[d.key]) || 0); }, 0);
+  }
+  function scoreOf(seg) {
+    if (seg.kill) return null;
+    var filled = DIMS.every(function (d) { return seg[d.key] > 0; });
+    if (!filled) return null;
+    var ws = weightSum() || 1;
+    var raw = DIMS.reduce(function (s, d) { return s + seg[d.key] * (Number(state.weights[d.key]) || 0); }, 0);
+    return Math.round(raw / ws * 20);
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  }
+  function renderSegTable() {
+    var t = document.getElementById("segTable");
+    var head = "<tr><th>Segment</th><th>Kill criteria</th>" +
+      DIMS.map(function (d) { return '<th title="' + d.full + '">' + d.label + "<br>" + state.weights[d.key] + "%</th>"; }).join("") +
+      '<th style="text-align:right">Score</th><th></th></tr>';
+    var rows = state.segs.map(function (s, i) {
+      var kill = '<select data-i="' + i + '" data-k="kill">' + KILLS.map(function (k) {
+        return '<option value="' + k + '"' + (s.kill === k ? " selected" : "") + ">" + (k || "None") + "</option>";
+      }).join("") + "</select>";
+      var dims = DIMS.map(function (d) {
+        var o = '<option value="0">·</option>';
+        for (var n = 1; n <= 5; n++) o += '<option value="' + n + '"' + (s[d.key] === n ? " selected" : "") + ">" + n + "</option>";
+        return '<td><select class="s" data-i="' + i + '" data-k="' + d.key + '"' + (s.kill ? " disabled" : "") + ">" + o + "</select></td>";
+      }).join("");
+      return '<tr data-row="' + i + '"' + (s.kill ? ' class="killed"' : "") + '><td class="seg"><input type="text" data-i="' + i +
+        '" data-k="name" placeholder="e.g. Regional telecom operators in Europe launching a CTV offer" value="' + esc(s.name) + '"></td>' +
+        '<td class="kill">' + kill + "</td>" + dims + '<td class="score" id="sc' + i + '"></td>' +
+        '<td class="row-actions"><button data-del="' + i + '" title="Remove">×</button></td></tr>';
+    }).join("");
+    t.innerHTML = head + rows;
+    t.querySelectorAll("input, select").forEach(function (el) {
+      el.addEventListener(el.tagName === "INPUT" ? "input" : "change", function () {
+        var i = +el.dataset.i, k = el.dataset.k;
+        state.segs[i][k] = (k === "name" || k === "kill") ? el.value : parseInt(el.value, 10);
+        save();
+        if (k === "kill") renderSegTable(); else renderScores();
+      });
+    });
+    t.querySelectorAll("[data-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        state.segs.splice(+b.dataset.del, 1);
+        if (!state.segs.length) state.segs.push(blankSeg());
+        save(); renderSegTable();
+      });
+    });
+    renderScores();
+  }
+  function renderScores() {
+    var scored = [];
+    state.segs.forEach(function (s, i) {
+      var sc = scoreOf(s);
+      document.getElementById("sc" + i).textContent = s.kill ? "out" : (sc === null ? "" : sc);
+      if (sc !== null) scored.push({ i: i, name: s.name || ("Segment " + (i + 1)), score: sc, seg: s });
+    });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    document.querySelectorAll("#segTable tr").forEach(function (tr) { tr.classList.remove("winner"); });
+    if (scored.length) {
+      var w = document.querySelector('#segTable tr[data-row="' + scored[0].i + '"]');
+      if (w) w.classList.add("winner");
+    }
+    document.getElementById("bars").innerHTML = scored.length ? scored.map(function (r) {
+      return '<div class="bar"><div class="name" title="' + esc(r.name) + '">' + esc(r.name) + '</div><div class="track"><div class="fill" style="width:' +
+        r.score + '%"></div></div><div class="val">' + r.score + "</div></div>";
+    }).join("") : '<p class="hint">Fully score at least one segment to see the ranking.</p>';
+    document.getElementById("readout").innerHTML = readout(scored);
+  }
+  function readout(scored) {
+    var killed = state.segs.filter(function (s) { return s.kill && s.name; }).length;
+    var parts = [];
+    if (!scored.length) return "No scored segments yet.";
+    var top = scored[0];
+    if (top.score < 50) {
+      parts.push("<strong>No segment is strong yet.</strong> The best scores " + top.score +
+        ". Treat next quarter as discovery: run 20 structured customer calls before adding sellers or spend.");
+    } else if (scored.length === 1) {
+      parts.push("<strong>" + esc(top.name) + "</strong> scores " + top.score + ". Score the alternatives too, so the choice is a real one.");
+    } else {
+      var gap = top.score - scored[1].score;
+      if (gap >= 10) {
+        parts.push("<strong>Commit to " + esc(top.name) + ".</strong> It leads by " + gap + " points.");
+      } else {
+        var a = top.seg, b = scored[1].seg;
+        var pa = a.pain + a.yes, pb = b.pain + b.yes;
+        var pick = pa >= pb ? top : scored[1];
+        parts.push("<strong>Close call</strong> between " + esc(top.name) + " and " + esc(scored[1].name) + " (" + gap +
+          " points). Break the tie on pain and fast yes alone: that points to <strong>" + esc(pick.name) + "</strong>.");
+      }
+      var weak = DIMS.filter(function (d) { return top.seg[d.key] <= 2; }).map(function (d) { return d.full.toLowerCase(); });
+      if (weak.length) parts.push("Watch the weak spots in the leader: " + weak.join(", ") + ". Your 90 day plan should address these directly.");
+    }
+    if (killed) parts.push(killed + " segment" + (killed > 1 ? "s" : "") + " removed by kill criteria. Park them with a review date.");
+    return parts.join("<br><br>");
+  }
+
+  // Weights
+  function renderWeights() {
+    var box = document.getElementById("weights");
+    box.innerHTML = DIMS.map(function (d) {
+      return '<label>' + d.full + '<br><input type="number" min="0" max="100" data-w="' + d.key + '" value="' + state.weights[d.key] + '"> %</label>';
+    }).join("") + '<div><button class="btn" id="resetW">Reset weights</button></div>';
+    box.querySelectorAll("input").forEach(function (inp) {
+      inp.addEventListener("input", function () {
+        state.weights[inp.dataset.w] = Number(inp.value) || 0;
+        save(); weightWarn(); renderSegTable();
+      });
+    });
+    document.getElementById("resetW").addEventListener("click", function () {
+      DIMS.forEach(function (d) { state.weights[d.key] = d.w; });
+      save(); renderWeights(); renderSegTable();
+    });
+    weightWarn();
+  }
+  function weightWarn() {
+    var s = weightSum();
+    document.getElementById("weightWarn").textContent = s === 100 ? "" :
+      "Weights add up to " + s + "%. Scores are normalised, but write down why you changed them.";
+  }
+
+  // Toolbar
+  document.getElementById("addRow").addEventListener("click", function () {
+    state.segs.push(blankSeg()); save(); renderSegTable();
+  });
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    if (confirm("Clear all answers and segments?")) { state = defaults(); save(); renderAll(); }
+  });
+  document.getElementById("printBtn").addEventListener("click", function () { window.print(); });
+  document.getElementById("exportCsv").addEventListener("click", function () {
+    function q(v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var lines = [["Segment", "Kill criteria"].concat(DIMS.map(function (d) { return d.full + " (" + state.weights[d.key] + "%)"; }), ["Score"]).map(q).join(",")];
+    state.segs.forEach(function (s) {
+      var sc = scoreOf(s);
+      lines.push([s.name, s.kill].concat(DIMS.map(function (d) { return s[d.key] || ""; }), [sc === null ? "" : sc]).map(q).join(","));
+    });
+    var blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "segment-scores.csv";
+    a.click();
+  });
+
+  function renderAll() { renderQuestions(); renderSymptoms(); renderWeights(); renderSegTable(); }
+  renderAll();
+})();
+</script>
+</body>
+</html>
